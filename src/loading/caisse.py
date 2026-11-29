@@ -2,8 +2,21 @@
 Chargement des ventes caisse dans la table de faits analytique (dwh.fait_ventes).
 Effectue la résolution dimensionnelle et le calcul des indicateurs financiers.
 """
+from collections import defaultdict
+from datetime import date
 from typing import Any
 from src.database import get_connection
+
+
+def _resolve_scd2_row(versions: list[dict[str, Any]], target_date: date) -> dict[str, Any]:
+    """Retourne la version SCD2 active à target_date, ou la version courante par défaut."""
+    for v in versions:
+        if v["date_debut"] <= target_date and (v["date_fin"] is None or target_date <= v["date_fin"]):
+            return v
+    for v in versions:
+        if v["est_courant"]:
+            return v
+    return versions[-1]
 
 
 def load_valid_sales_to_dwh(
@@ -20,17 +33,22 @@ def load_valid_sales_to_dwh(
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-            # Récupération des surrogate keys et coûts standard des produits
+            # Récupération de toutes les versions SCD2 des produits et clients
             cur.execute(
-                "SELECT produit_id, produit_sk, cout_standard FROM dwh.dim_produit WHERE est_courant = true"
+                "SELECT produit_id, produit_sk, cout_standard, date_debut, date_fin, est_courant "
+                "FROM dwh.dim_produit ORDER BY date_debut ASC"
             )
-            prod_lookup = {r["produit_id"]: (r["produit_sk"], float(r["cout_standard"])) for r in cur.fetchall()}
+            prod_versions: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for r in cur.fetchall():
+                prod_versions[r["produit_id"]].append(r)
 
-            # Récupération des surrogate keys des clients
             cur.execute(
-                "SELECT client_id, client_sk FROM dwh.dim_client WHERE est_courant = true"
+                "SELECT client_id, client_sk, date_debut, date_fin, est_courant "
+                "FROM dwh.dim_client ORDER BY date_debut ASC"
             )
-            client_lookup = {r["client_id"]: r["client_sk"] for r in cur.fetchall()}
+            client_versions: dict[str, list[dict[str, Any]]] = defaultdict(list)
+            for r in cur.fetchall():
+                client_versions[r["client_id"]].append(r)
 
     payload = []
     canal_sk = 1       # Caisse physique
@@ -39,9 +57,16 @@ def load_valid_sales_to_dwh(
     for r in valid_rows:
         pid = r["produit_id"]
         cid = r["client_id"]
+        sale_date = r["date_vente"].date()
 
-        produit_sk, cout_unitaire = prod_lookup[pid]
-        client_sk = client_lookup.get(cid, -1)
+        prod_ver = _resolve_scd2_row(prod_versions[pid], sale_date)
+        produit_sk = prod_ver["produit_sk"]
+        cout_unitaire = float(prod_ver["cout_standard"])
+
+        if cid in client_versions:
+            client_sk = _resolve_scd2_row(client_versions[cid], sale_date)["client_sk"]
+        else:
+            client_sk = -1
 
         quantite = r["quantite"]
         prix_unitaire = r["prix_unitaire"]

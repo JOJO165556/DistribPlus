@@ -3,11 +3,11 @@ Orchestration du pipeline de bout en bout pour le flux Caisse.
 Exécute l'ingestion brute, la validation qualité et le chargement dans le fait ventes.
 """
 from pathlib import Path
-import sys
+from typing import Any
 
-from src.config import settings
 from src.connectors.caisse import ingest_caisse_to_staging
 from src.quality.caisse import validate_and_clean_caisse_batch
+from src.quality.evaluator import evaluate_lot_quality
 from src.loading.caisse import load_valid_sales_to_dwh
 from src.database import get_connection
 
@@ -23,6 +23,9 @@ def run_caisse_pipeline(file_path: Path) -> dict[str, Any]:
     # Chargement analytique vers dwh.fait_ventes
     nb_chargees = load_valid_sales_to_dwh(valid_rows, lot_id, len(rejected_rows))
 
+    # Calcul des indicateurs qualité du lot
+    kpi_report = evaluate_lot_quality(lot_id=lot_id)
+
     return {
         "lot_id": lot_id,
         "lignes_lues": nb_lues,
@@ -30,6 +33,8 @@ def run_caisse_pipeline(file_path: Path) -> dict[str, Any]:
         "lignes_rejetees": len(rejected_rows),
         "corrections_appliquees": len(corrections),
         "lignes_chargees_dwh": nb_chargees,
+        "statut_qualite": kpi_report["statut_qualite"],
+        "taux_rejet": kpi_report["kpi_q1_taux_rejet"],
     }
 
 

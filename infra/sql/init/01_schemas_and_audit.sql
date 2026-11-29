@@ -43,7 +43,22 @@ CREATE TABLE IF NOT EXISTS audit.correction (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Table : audit.kpi_qualite (indicateurs de qualité calculés par lot)
+CREATE TABLE IF NOT EXISTS audit.kpi_qualite (
+    id                  SERIAL PRIMARY KEY,
+    lot_id              BIGINT REFERENCES audit.lot_import(lot_id) ON DELETE CASCADE,
+    taux_rejet          NUMERIC(5,2),
+    completude          NUMERIC(5,2),
+    taux_doublons       NUMERIC(5,2),
+    taux_rapprochement  NUMERIC(5,2),
+    taux_detection_reel NUMERIC(5,2),
+    statut_qualite      VARCHAR(20),
+    details             JSONB,
+    calcule_at          TIMESTAMPTZ DEFAULT now()
+);
+
 -- Index d'audit
 CREATE INDEX IF NOT EXISTS idx_audit_rejet_lot ON audit.rejet(lot_id);
 CREATE INDEX IF NOT EXISTS idx_audit_rejet_code ON audit.rejet(code_regle);
 CREATE INDEX IF NOT EXISTS idx_audit_correction_lot ON audit.correction(lot_id);
+CREATE INDEX IF NOT EXISTS idx_audit_kpi_qualite_lot ON audit.kpi_qualite(lot_id);
