@@ -4,13 +4,15 @@ Génération déterministe des référentiels maîtres, du flux caisse et de la 
 """
 import argparse
 import csv
+import json
 from pathlib import Path
-import sys
 
 from src.generator.products import generate_products, generate_product_mappings
 from src.generator.clients import generate_clients
 from src.generator.pricing import generate_pricing_grid
 from src.generator.sales_caisse import generate_caisse_sales
+from src.generator.sales_b2b import generate_b2b_orders
+from src.generator.stock import generate_stock_movements
 from src.generator.defects import DefectRecorder
 
 
@@ -83,6 +85,45 @@ def run_generator(
     ]
     write_csv(out_dir / "ventes_caisse.csv", caisse_sales, caisse_fields, delimiter=";")
 
+    # Flux Commandes B2B (JSON)
+    b2b_orders = generate_b2b_orders(
+        products=products,
+        clients=clients,
+        lookup_b2b=lookup_by_source["b2b"],
+        pricing_grid=pricing_grid,
+        defect_recorder=recorder,
+        seed=seed,
+        nb_days=nb_days,
+        avg_orders_per_day=60,
+    )
+    b2b_path = out_dir / "commandes_b2b.json"
+    with b2b_path.open("w", encoding="utf-8") as f:
+        json.dump(b2b_orders, f, ensure_ascii=False, indent=2)
+
+    # Flux Mouvements Stock (CSV ',')
+    stock_movements = generate_stock_movements(
+        products=products,
+        lookup_stock=lookup_by_source["stock"],
+        lookup_caisse=lookup_by_source["caisse"],
+        lookup_b2b=lookup_by_source["b2b"],
+        caisse_sales=caisse_sales,
+        b2b_orders=b2b_orders,
+        defect_recorder=recorder,
+        seed=seed,
+        nb_days=nb_days,
+    )
+    stock_fields = [
+        "mvt_id",
+        "date_mvt",
+        "code_article",
+        "type_mvt",
+        "quantite",
+        "entrepot",
+        "motif",
+        "ref_document",
+    ]
+    write_csv(out_dir / "mouvements_stock.csv", stock_movements, stock_fields, delimiter=",")
+
     # Vérité terrain (defauts_injectes.csv)
     defects = recorder.to_rows()
     defect_fields = [
@@ -103,6 +144,8 @@ def run_generator(
         "nb_correspondances": len(mappings),
         "nb_grille": len(pricing_grid),
         "nb_ventes_caisse": len(caisse_sales),
+        "nb_commandes_b2b": len(b2b_orders),
+        "nb_mouvements_stock": len(stock_movements),
         "nb_defauts_injectes": len(defects),
     }
 

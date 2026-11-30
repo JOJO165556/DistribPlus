@@ -23,6 +23,9 @@ def load_valid_sales_to_dwh(
     valid_rows: list[dict[str, Any]],
     lot_id: int,
     nb_rejected: int,
+    source: str = "caisse",
+    canal_sk: int = 1,
+    cmd_key: str = "ticket_id",
 ) -> int:
     """
     Insère les enregistrements de vente validés dans dwh.fait_ventes et clôture le lot.
@@ -51,7 +54,6 @@ def load_valid_sales_to_dwh(
                 client_versions[r["client_id"]].append(r)
 
     payload = []
-    canal_sk = 1       # Caisse physique
     entrepot_sk = 1    # Entrepôt principal
 
     for r in valid_rows:
@@ -79,8 +81,8 @@ def load_valid_sales_to_dwh(
         marge = round(montant_ht - cout_total, 2)
 
         payload.append({
-            "source": "caisse",
-            "commande_id": r["ticket_id"],
+            "source": source,
+            "commande_id": r[cmd_key],
             "ligne_no": r["ligne_no"],
             "date_sk": r["date_sk"],
             "produit_sk": produit_sk,

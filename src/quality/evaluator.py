@@ -180,6 +180,8 @@ def compare_with_ground_truth(
         "DEF-07": "RG-10",
         "DEF-08": "RG-10",
         "DEF-09": "RG-20",
+        "DEF-10": "RG-13",
+        "DEF-11": "RG-16",
         "DEF-12": "RG-02",
     }
 
