@@ -14,6 +14,7 @@ from src.quality.stock import validate_and_clean_stock_batch
 from src.quality.evaluator import evaluate_lot_quality
 from src.loading.caisse import load_valid_sales_to_dwh
 from src.loading.stock import load_valid_stock_to_dwh
+from src.loading.stock_daily import refresh_daily_stock
 
 
 def run_b2b_pipeline(file_path: Path) -> dict[str, Any]:
@@ -90,6 +91,10 @@ def run_all(inbox_dir: Path = Path("data/inbox")) -> list[dict[str, Any]]:
             results.append(res)
         except Exception as exc:
             results.append({"source": name, "erreur": str(exc)})
+    try:
+        results.append({"source": "stock_daily", **refresh_daily_stock()})
+    except Exception as exc:
+        results.append({"source": "stock_daily", "erreur": str(exc)})
     return results
 
 
