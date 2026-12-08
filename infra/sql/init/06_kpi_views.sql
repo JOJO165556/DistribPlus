@@ -111,7 +111,7 @@ SELECT
     ss.jours_rupture,
     ROUND((ss.jours_rupture::numeric / NULLIF(ss.nb_jours_suivis, 0)) * 100, 2) AS taux_rupture_pct,
     COALESCE((d.max_date - vg.derniere_vente), 999) AS jours_sans_vente,
-    (sc.stock_physique > 0 AND COALESCE((d.max_date - vg.derniere_vente), 999) >= 30) AS est_dormant
+    (sc.stock_physique > 0 AND COALESCE((d.max_date - vg.derniere_vente), 999) >= 90) AS est_dormant
 FROM stock_courant sc
 JOIN dwh.dim_produit p ON sc.produit_sk = p.produit_sk
 JOIN dwh.dim_entrepot e ON sc.entrepot_sk = e.entrepot_sk

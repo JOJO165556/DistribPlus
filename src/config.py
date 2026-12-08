@@ -2,7 +2,9 @@
 Configuration globale du pipeline.
 Charge les variables d'environnement de manière type-safe.
 """
+
 from pathlib import Path
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +18,13 @@ class Settings(BaseSettings):
     postgres_db: str = Field(default="distribplus", alias="POSTGRES_DB")
     postgres_user: str = Field(default="distribplus", alias="POSTGRES_USER")
     postgres_password: str = Field(default="changeme", alias="POSTGRES_PASSWORD")
+
+    # Metabase
+    metabase_url: str = Field(default="http://localhost:3000", alias="METABASE_URL")
+    metabase_admin_email: str = Field(default="admin@bi.local", alias="METABASE_ADMIN_EMAIL")
+    metabase_admin_password: str = Field(default="", alias="METABASE_ADMIN_PASSWORD")
+    metabase_pg_host: str = Field(default="postgres", alias="METABASE_PG_HOST")
+    metabase_pg_port: int = Field(default=5432, alias="METABASE_PG_INTERNAL_PORT")
 
     # Chemins des données
     data_inbox: Path = Field(default=Path("./data/inbox"), alias="DATA_INBOX")
