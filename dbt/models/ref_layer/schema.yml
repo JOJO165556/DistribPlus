@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: ref_produits
+    description: Version courante des produits (SCD2)
+    columns:
+      - name: produit_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: produit_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: ref_clients
+    description: Version courante des clients (SCD2)
+    columns:
+      - name: client_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: client_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: ref_correspondances
+    description: Correspondances entre références externes et identifiants internes
+    columns:
+      - name: reference_externe
+        data_tests:
+          - not_null
+      - name: entite_id
+        data_tests:
+          - not_null

@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_ventes
+    description: Lignes de ventes validées et annulées, typées
+    columns:
+      - name: vente_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: statut
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["VALIDE", "ANNULE"]
+
+  - name: stg_mouvements_stock
+    description: Mouvements de stock typés
+    columns:
+      - name: mvt_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: type_mvt
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ENTREE", "SORTIE", "AJUSTEMENT", "INVENTAIRE"]
+
+  - name: stg_b2b_commandes
+    description: Lignes de commandes B2B dédupliquées et typées
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+      - name: sku
+        data_tests:
+          - not_null

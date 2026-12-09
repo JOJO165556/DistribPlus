@@ -1,14 +1,26 @@
 """
-Chargement des référentiels maîtres dans l'entrepôt.
-Peuple les tables de dimensions initiales et de correspondances.
+Chargement des référentiels maîtres dans l'entrepôt
+Peuple les tables de dimensions initiales et de correspondances
 """
+
 import csv
+import re
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from src.database import get_connection
+
+SCD2_TABLES = {"dwh.dim_produit", "dwh.dim_client"}
+IDENTIFIER_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def _validate_identifier(value: str) -> str:
+    """Refuse tout identifiant SQL qui ne respecte pas le format attendu"""
+    if not IDENTIFIER_PATTERN.match(value):
+        raise ValueError(f"Identifiant SQL invalide : {value!r}")
+    return value
 
 
 def _upsert_scd2_dimension(
@@ -23,6 +35,11 @@ def _upsert_scd2_dimension(
     Applique un chargement SCD Type 2 idempotent sur une dimension.
     Clôture la version courante si les attributs suivis changent à une nouvelle date d'effet.
     """
+    if table not in SCD2_TABLES:
+        raise ValueError(f"Table SCD2 non autorisée : {table!r}")
+    for column in [bk_col, sk_col, *attr_cols]:
+        _validate_identifier(column)
+
     sorted_rows = sorted(rows, key=lambda r: (r[bk_col], r["date_effet"]))
     processed = 0
 
@@ -48,13 +65,21 @@ def _upsert_scd2_dimension(
                 current = current_by_bk.get(bk)
                 if current is None:
                     cols_sql = ", ".join([bk_col] + attr_cols + ["date_debut", "est_courant"])
-                    vals_sql = ", ".join([f"%({c})s" for c in [bk_col] + attr_cols] + ["%(date_effet)s::date", "true"])
+                    vals_sql = ", ".join(
+                        [f"%({c})s" for c in [bk_col] + attr_cols]
+                        + ["%(date_effet)s::date", "true"]
+                    )
                     cur.execute(
                         f"INSERT INTO {table} ({cols_sql}) VALUES ({vals_sql}) RETURNING {sk_col}",
                         mapped,
                     )
                     new_sk = cur.fetchone()[sk_col]
-                    current_by_bk[bk] = {sk_col: new_sk, bk_col: bk, "date_debut": eff_date, **{c: mapped[c] for c in attr_cols}}
+                    current_by_bk[bk] = {
+                        sk_col: new_sk,
+                        bk_col: bk,
+                        "date_debut": eff_date,
+                        **{c: mapped[c] for c in attr_cols},
+                    }
                     existing_versions.add((bk, eff_date))
                     processed += 1
                     continue
@@ -63,17 +88,26 @@ def _upsert_scd2_dimension(
                 if changed and eff_date > current["date_debut"]:
                     close_date = eff_date - timedelta(days=1)
                     cur.execute(
-                        f"UPDATE {table} SET date_fin = %s, est_courant = false WHERE {sk_col} = %s",
+                        f"UPDATE {table} SET date_fin = %s, est_courant = false "
+                        f"WHERE {sk_col} = %s",
                         (close_date, current[sk_col]),
                     )
                     cols_sql = ", ".join([bk_col] + attr_cols + ["date_debut", "est_courant"])
-                    vals_sql = ", ".join([f"%({c})s" for c in [bk_col] + attr_cols] + ["%(date_effet)s::date", "true"])
+                    vals_sql = ", ".join(
+                        [f"%({c})s" for c in [bk_col] + attr_cols]
+                        + ["%(date_effet)s::date", "true"]
+                    )
                     cur.execute(
                         f"INSERT INTO {table} ({cols_sql}) VALUES ({vals_sql}) RETURNING {sk_col}",
                         mapped,
                     )
                     new_sk = cur.fetchone()[sk_col]
-                    current_by_bk[bk] = {sk_col: new_sk, bk_col: bk, "date_debut": eff_date, **{c: mapped[c] for c in attr_cols}}
+                    current_by_bk[bk] = {
+                        sk_col: new_sk,
+                        bk_col: bk,
+                        "date_debut": eff_date,
+                        **{c: mapped[c] for c in attr_cols},
+                    }
                     existing_versions.add((bk, eff_date))
                     processed += 1
 
@@ -81,7 +115,7 @@ def _upsert_scd2_dimension(
 
 
 def load_products_master(file_path: Path) -> int:
-    """Charge les produits maîtres dans dwh.dim_produit (SCD Type 2)."""
+    """Charge les produits maîtres dans dwh.dim_produit (SCD Type 2)"""
     if not file_path.exists():
         raise FileNotFoundError(f"Fichier introuvable : {file_path}")
 
@@ -109,7 +143,7 @@ def load_products_master(file_path: Path) -> int:
 
 
 def load_clients_master(file_path: Path) -> int:
-    """Charge les clients maîtres dans dwh.dim_client (SCD Type 2)."""
+    """Charge les clients maîtres dans dwh.dim_client (SCD Type 2)"""
     if not file_path.exists():
         raise FileNotFoundError(f"Fichier introuvable : {file_path}")
 
@@ -135,7 +169,7 @@ def load_clients_master(file_path: Path) -> int:
 
 
 def load_mappings(file_path: Path) -> int:
-    """Charge la table des correspondances externes dans ref.ref_externe."""
+    """Charge la table des correspondances externes dans ref.ref_externe"""
     if not file_path.exists():
         raise FileNotFoundError(f"Fichier introuvable : {file_path}")
 
@@ -159,7 +193,7 @@ def load_mappings(file_path: Path) -> int:
 
 
 def load_pricing_grid(file_path: Path) -> int:
-    """Charge la grille tarifaire dans ref.grille_tarifaire."""
+    """Charge la grille tarifaire dans ref.grille_tarifaire"""
     if not file_path.exists():
         raise FileNotFoundError(f"Fichier introuvable : {file_path}")
 
@@ -167,12 +201,14 @@ def load_pricing_grid(file_path: Path) -> int:
         reader = csv.DictReader(f)
         rows = []
         for r in reader:
-            rows.append({
-                "categorie_client": r["categorie_client"],
-                "palier_min": int(r["palier_min"]),
-                "palier_max": int(r["palier_max"]) if r.get("palier_max") else None,
-                "remise_pct": float(r["remise_pct"]),
-            })
+            rows.append(
+                {
+                    "categorie_client": r["categorie_client"],
+                    "palier_min": int(r["palier_min"]),
+                    "palier_max": int(r["palier_max"]) if r.get("palier_max") else None,
+                    "remise_pct": float(r["remise_pct"]),
+                }
+            )
 
     truncate_query = "TRUNCATE TABLE ref.grille_tarifaire RESTART IDENTITY;"
     insert_query = """
@@ -190,7 +226,7 @@ def load_pricing_grid(file_path: Path) -> int:
 
 
 def load_all_references(inbox_dir: Path = Path("data/inbox")) -> dict[str, int]:
-    """Exécute le chargement complet des tables de référence."""
+    """Exécute le chargement complet des tables de référence"""
     res_prod = load_products_master(inbox_dir / "produits_master.csv")
     res_cli = load_clients_master(inbox_dir / "clients_master.csv")
     res_map = load_mappings(inbox_dir / "correspondances_produits.csv")

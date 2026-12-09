@@ -1,0 +1,38 @@
+version: 2
+
+sources:
+  - name: staging
+    description: Zone de dépôt brute alimentée par les connecteurs
+    schema: staging
+    tables:
+      - name: caisse_raw
+      - name: b2b_raw
+      - name: stock_raw
+
+  - name: audit
+    description: Traçabilité des lots et des contrôles qualité
+    schema: audit
+    tables:
+      - name: lot_import
+      - name: rejet
+      - name: correction
+      - name: kpi_qualite
+
+  - name: ref
+    description: Référentiels et correspondances externes
+    schema: ref
+    tables:
+      - name: ref_externe
+      - name: grille_tarifaire
+
+  - name: dwh
+    description: Modèle dimensionnel alimenté par les chargements Python
+    schema: dwh
+    tables:
+      - name: dim_temps
+      - name: dim_canal
+      - name: dim_entrepot
+      - name: dim_produit
+      - name: dim_client
+      - name: fait_ventes
+      - name: fait_mouvement_stock

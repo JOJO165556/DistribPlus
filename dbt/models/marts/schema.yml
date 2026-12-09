@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: fait_stock_jour
+    description: Instantané quotidien du stock physique, réservé et disponible
+    columns:
+      - name: date_sk
+        data_tests:
+          - not_null
+      - name: produit_sk
+        data_tests:
+          - not_null
+      - name: entrepot_sk
+        data_tests:
+          - not_null
+      - name: stock_physique
+        data_tests:
+          - not_null
+      - name: stock_disponible
+        data_tests:
+          - not_null
+
+  - name: v_kpi_ventes
+    description: Indicateurs de ventes par période, canal et catégorie (KPI-01 à KPI-07)
+    columns:
+      - name: annee
+        data_tests:
+          - not_null
+      - name: mois
+        data_tests:
+          - not_null
+      - name: canal
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["caisse", "b2b"]
+      - name: categorie
+        data_tests:
+          - not_null
+
+  - name: v_kpi_stock
+    description: Indicateurs de stock à la dernière date disponible (KPI-08 à KPI-12)
+    columns:
+      - name: produit_id
+        data_tests:
+          - not_null
+      - name: entrepot_id
+        data_tests:
+          - not_null
+      - name: stock_physique
+        data_tests:
+          - not_null
+      - name: stock_disponible
+        data_tests:
+          - not_null

@@ -1,13 +1,18 @@
-[dbt]
-name = distribplus
-version = 0.1.0
-profile = distribplus
+name: distribplus
+version: 0.2.0
+config-version: 2
+profile: distribplus
+require-dbt-version: [">=1.9.0", "<2.0.0"]
 
-model-paths = ["models"]
-seed-paths = ["seeds"]
-test-paths = ["tests"]
-target-path = "target"
-clean-targets = ["target", "dbt_packages"]
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  dormant_days: 90
 
 models:
   distribplus:

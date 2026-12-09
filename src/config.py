@@ -1,16 +1,22 @@
 """
-Configuration globale du pipeline.
-Charge les variables d'environnement de manière type-safe.
+Configuration globale du pipeline
+Charge les variables d'environnement de manière type-safe
 """
 
 from pathlib import Path
+from urllib.parse import quote_plus
 
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+WEAK_PASSWORDS = {"", "changeme", "changez-moi", "postgres", "password", "admin"}
 
 
 class Settings(BaseSettings):
-    """Paramètres applicatifs du projet."""
+    """Paramètres applicatifs du projet"""
+
+    # Environnement d'exécution
+    app_env: str = Field(default="dev", alias="APP_ENV")
 
     # Base de données PostgreSQL
     postgres_host: str = Field(default="localhost", alias="POSTGRES_HOST")
@@ -38,13 +44,42 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        populate_by_name=True,
     )
+
+    @field_validator("app_env")
+    @classmethod
+    def _validate_app_env(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in {"dev", "test", "prod"}:
+            raise ValueError("APP_ENV doit valoir dev, test ou prod")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        if self.app_env != "prod":
+            return self
+
+        if self.postgres_password.lower() in WEAK_PASSWORDS or len(self.postgres_password) < 12:
+            raise ValueError(
+                "POSTGRES_PASSWORD doit être une valeur robuste d'au moins 12 caractères en prod"
+            )
+        if (
+            self.metabase_admin_password.lower() in WEAK_PASSWORDS
+            or len(self.metabase_admin_password) < 12
+        ):
+            raise ValueError(
+                "METABASE_ADMIN_PASSWORD doit contenir au moins 12 caractères robustes en prod"
+            )
+        return self
 
     @property
     def database_url(self) -> str:
-        """URL de connexion standard SQLAlchemy / Psycopg."""
+        """URL de connexion standard SQLAlchemy / Psycopg"""
+        user = quote_plus(self.postgres_user)
+        password = quote_plus(self.postgres_password)
         return (
-            f"postgresql://{self.postgres_user}:{self.postgres_password}@"
+            f"postgresql://{user}:{password}@"
             f"{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 

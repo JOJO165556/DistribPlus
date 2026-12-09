@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Secrets et données locales
+.env
+.env.local
+*.env
+secrets/
+data/
+
+# Artefacts dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+dbt/.user.yml
+dbt/package-lock.yml
+
+# Git et IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+*.swp
+.DS_Store

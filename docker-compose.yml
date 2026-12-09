@@ -4,12 +4,15 @@ services:
     image: postgres:16-alpine
     container_name: distribplus-postgres
     restart: unless-stopped
+    shm_size: 256mb
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-distribplus}
       POSTGRES_USER: ${POSTGRES_USER:-distribplus}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans .env}
     ports:
-      - "${POSTGRES_PORT:-5436}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5436}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/sql/init:/docker-entrypoint-initdb.d:ro
@@ -23,26 +26,41 @@ services:
     image: metabase/metabase:v0.52.4
     container_name: distribplus-metabase
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
     environment:
       MB_DB_TYPE: h2
       MB_DB_FILE: /metabase-data/metabase.db
     volumes:
       - metabase-data:/metabase-data
 
-  # pipeline:  # décommenté à l'itération 1
-  #   build: .
-  #   container_name: distribplus-pipeline
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   env_file: .env
-  #   volumes:
-  #     - ./data:/app/data
+  pipeline:
+    build: .
+    container_name: distribplus-pipeline
+    profiles: ["pipeline"]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      metabase:
+        condition: service_started
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      METABASE_URL: http://metabase:3000
+      METABASE_PG_HOST: postgres
+      METABASE_PG_INTERNAL_PORT: 5432
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+      PREFECT_LOGGING_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./data:/app/data
 
 volumes:
   postgres-data:

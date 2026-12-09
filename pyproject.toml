@@ -1,7 +1,7 @@
 [project]
 name = "distribplus-pipeline"
-version = "0.1.0"
-description = "Pipeline de données BI — DistribPlus MVP"
+version = "0.2.0"
+description = "Pipeline de données BI — DistribPlus"
 requires-python = ">=3.11"
 
 dependencies = [
@@ -12,7 +12,10 @@ dependencies = [
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "structlog>=24.0",
-    "faker>=25.0",        # générateur de données
+    "faker>=25.0",
+    "dbt-core>=1.9,<2",
+    "dbt-postgres>=1.9,<2",
+    "prefect>=3,<4",
 ]
 
 [project.optional-dependencies]
@@ -38,3 +41,11 @@ addopts = "--tb=short -q"
 python_version = "3.11"
 strict = false
 ignore_missing_imports = true
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
