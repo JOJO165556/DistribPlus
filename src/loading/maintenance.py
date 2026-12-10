@@ -31,12 +31,15 @@ ANALYZE_TABLES = (
 def ensure_performance_indexes() -> dict[str, str]:
     """Applique les index analytiques et rafraîchit les statistiques du planificateur"""
     if not INDEX_FILE.exists():
-        return {"statut": "absent", "fichier": str(INDEX_FILE)}
+        raise FileNotFoundError(f"Script d'index introuvable : {INDEX_FILE}")
 
     sql = INDEX_FILE.read_text(encoding="utf-8")
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(sql)
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
             cur.execute(f"ANALYZE {', '.join(ANALYZE_TABLES)}")
 
     return {"statut": "applique", "fichier": INDEX_FILE.name}

@@ -1,7 +1,4 @@
 {% macro generate_schema_name(custom_schema_name, node) -%}
-    {%- if custom_schema_name is none -%}
-        {{ target.schema }}
-    {%- else -%}
-        {{ custom_schema_name | trim }}
-    {%- endif -%}
+    {%- set prefix = '' if target.name == 'prod' else target.schema ~ '_' -%}
+    {{ prefix }}{{ (custom_schema_name or target.schema) | trim }}
 {%- endmacro %}

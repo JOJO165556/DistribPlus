@@ -104,6 +104,9 @@ def distribplus_pipeline(
             errors[name] = str(exc)
             logger.exception("Échec de l'ingestion %s", name)
 
+    if errors:
+        raise RuntimeError(f"Flux en échec : {errors}")
+
     indexes = ensure_indexes_task()
     transformations = run_dbt_task()
     stock = stock_summary_task()
@@ -112,9 +115,6 @@ def distribplus_pipeline(
     bi_result: dict[str, Any] | None = None
     if run_bi:
         bi_result = provision_bi_task()
-
-    if errors:
-        raise RuntimeError(f"Flux en échec : {errors}")
 
     return {
         "references": references,

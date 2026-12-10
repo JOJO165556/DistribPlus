@@ -4,7 +4,7 @@ Charge les variables d'environnement de manière type-safe
 """
 
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -55,29 +55,39 @@ class Settings(BaseSettings):
             raise ValueError("APP_ENV doit valoir dev, test ou prod")
         return value
 
+    def _password_is_strong(self, value: str) -> bool:
+        """Vérifie qu'un secret résiste aux mots de passe triviaux"""
+        lowered = value.lower()
+        return (
+            len(value) >= 12
+            and lowered not in WEAK_PASSWORDS
+            and len(set(lowered)) >= 8
+            and self.postgres_user.lower() not in lowered
+            and self.postgres_db.lower() not in lowered
+        )
+
     @model_validator(mode="after")
     def _validate_production_secrets(self) -> "Settings":
         if self.app_env != "prod":
             return self
 
-        if self.postgres_password.lower() in WEAK_PASSWORDS or len(self.postgres_password) < 12:
+        if not self._password_is_strong(self.postgres_password):
             raise ValueError(
                 "POSTGRES_PASSWORD doit être une valeur robuste d'au moins 12 caractères en prod"
             )
-        if (
-            self.metabase_admin_password.lower() in WEAK_PASSWORDS
-            or len(self.metabase_admin_password) < 12
-        ):
+        if not self._password_is_strong(self.metabase_admin_password):
             raise ValueError(
                 "METABASE_ADMIN_PASSWORD doit contenir au moins 12 caractères robustes en prod"
             )
+        if self.postgres_password == self.metabase_admin_password:
+            raise ValueError("POSTGRES_PASSWORD et METABASE_ADMIN_PASSWORD doivent être distincts")
         return self
 
     @property
     def database_url(self) -> str:
         """URL de connexion standard SQLAlchemy / Psycopg"""
-        user = quote_plus(self.postgres_user)
-        password = quote_plus(self.postgres_password)
+        user = quote(self.postgres_user, safe="")
+        password = quote(self.postgres_password, safe="")
         return (
             f"postgresql://{user}:{password}@"
             f"{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"

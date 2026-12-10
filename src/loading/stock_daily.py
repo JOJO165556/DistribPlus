@@ -10,7 +10,7 @@ from typing import Any
 from src.database import get_connection
 from src.orchestration.dbt_runner import run_dbt
 
-STOCK_MODELS = "+v_kpi_stock v_kpi_ventes"
+STOCK_MODELS = "+v_kpi_stock +v_kpi_ventes"
 
 
 def build_stock_daily() -> dict[str, Any]:

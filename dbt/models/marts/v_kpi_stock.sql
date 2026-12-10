@@ -31,18 +31,25 @@ stats_stock as (
     group by s.produit_sk, s.entrepot_sk
 ),
 
+profondeur as (
+    select least(30, (max(t.date_jour) - min(t.date_jour) + 1)) as nb_jours
+    from {{ ref('fait_stock_jour') }} s
+    join {{ source('dwh', 'dim_temps') }} t on s.date_sk = t.date_sk
+),
+
 ventes_30j as (
     select
         p.produit_id,
-        sum(f.quantite) / 30.0 as ventes_moy_jour_30j
+        sum(f.quantite) / greatest(pr.nb_jours, 1) as ventes_moy_jour_30j
     from {{ ref('stg_ventes') }} f
     join {{ source('dwh', 'dim_produit') }} p on f.produit_sk = p.produit_sk
     join {{ source('dwh', 'dim_temps') }} t on f.date_sk = t.date_sk
     cross join derniere_date d
+    cross join profondeur pr
     where f.statut = 'VALIDE'
       and t.date_jour > (d.max_date - interval '30 days')
       and t.date_jour <= d.max_date
-    group by p.produit_id
+    group by p.produit_id, pr.nb_jours
 ),
 
 ventes_globales as (
@@ -77,20 +84,22 @@ select
     round(
         case
             when (ss.stock_moyen * p.cout_standard) > 0
-                then coalesce(vg.cmv_total, 0) / (ss.stock_moyen * p.cout_standard)
+                then coalesce(vg.cmv_total, 0) * 365.0
+                    / (nullif(ss.nb_jours_suivis, 0) * ss.stock_moyen * p.cout_standard)
             else 0
         end,
         2
     ) as rotation_stock,
     ss.jours_rupture,
     round((ss.jours_rupture::numeric / nullif(ss.nb_jours_suivis, 0)) * 100, 2) as taux_rupture_pct,
-    coalesce((d.max_date - vg.derniere_vente), 999) as jours_sans_vente,
+    coalesce(greatest(0, d.max_date - vg.derniere_vente), 999) as jours_sans_vente,
     (
         sc.stock_physique > 0
-        and coalesce((d.max_date - vg.derniere_vente), 999) >= {{ var('dormant_days', 90) }}
+        and coalesce(greatest(0, d.max_date - vg.derniere_vente), 999)
+            >= {{ var('dormant_days', 90) }}
     ) as est_dormant
 from stock_courant sc
-join {{ source('dwh', 'dim_produit') }} p on sc.produit_sk = p.produit_sk
+join {{ ref('ref_produits') }} p on sc.produit_sk = p.produit_sk
 join {{ source('dwh', 'dim_entrepot') }} e on sc.entrepot_sk = e.entrepot_sk
 join stats_stock ss
   on sc.produit_sk = ss.produit_sk

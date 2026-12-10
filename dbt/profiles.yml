@@ -1,12 +1,22 @@
 distribplus:
-  target: dev
+  target: "{{ env_var('DBT_TARGET', 'prod') }}"
   outputs:
     dev:
       type: postgres
       host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
       port: "{{ env_var('POSTGRES_PORT', '5436') | as_number }}"
       user: "{{ env_var('POSTGRES_USER', 'distribplus') }}"
-      pass: "{{ env_var('POSTGRES_PASSWORD', 'changeme') }}"
+      pass: "{{ env_var('POSTGRES_PASSWORD') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'distribplus') }}"
+      schema: dev
+      threads: 4
+      connect_timeout: 10
+    prod:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5436') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER', 'distribplus') }}"
+      pass: "{{ env_var('POSTGRES_PASSWORD') }}"
       dbname: "{{ env_var('POSTGRES_DB', 'distribplus') }}"
       schema: dwh
       threads: 4

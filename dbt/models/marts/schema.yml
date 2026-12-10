@@ -7,13 +7,28 @@ models:
       - name: date_sk
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: source('dwh', 'dim_temps')
+                field: date_sk
       - name: produit_sk
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: source('dwh', 'dim_produit')
+                field: produit_sk
       - name: entrepot_sk
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: source('dwh', 'dim_entrepot')
+                field: entrepot_sk
       - name: stock_physique
+        data_tests:
+          - not_null
+      - name: stock_reserve
         data_tests:
           - not_null
       - name: stock_disponible
@@ -27,6 +42,9 @@ models:
         data_tests:
           - not_null
       - name: mois
+        data_tests:
+          - not_null
+      - name: mois_nom
         data_tests:
           - not_null
       - name: canal

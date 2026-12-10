@@ -13,6 +13,7 @@ from typing import Any
 from src.config import settings
 
 DBT_PROJECT_DIR = Path(__file__).resolve().parents[2] / "dbt"
+DBT_TIMEOUT_SEC = 1800
 
 
 def dbt_env() -> dict[str, str]:
@@ -49,14 +50,20 @@ def _run_dbt(command: str, select: str | None = None) -> dict[str, Any]:
     if select:
         args.extend(["--select", select])
 
-    proc = subprocess.run(
-        args,
-        cwd=DBT_PROJECT_DIR.parent,
-        env=dbt_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            args,
+            cwd=DBT_PROJECT_DIR.parent,
+            env=dbt_env(),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=DBT_TIMEOUT_SEC,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"dbt {command} a dépassé le délai de {DBT_TIMEOUT_SEC} secondes"
+        ) from exc
     if proc.returncode != 0:
         details = "\n".join(
             part.strip()[-2000:] for part in (proc.stdout, proc.stderr) if part and part.strip()

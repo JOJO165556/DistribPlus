@@ -27,7 +27,8 @@ CREATE INDEX IF NOT EXISTS idx_lot_import_source_debut
 -- Staging : ingestion et rapprochement des commandes B2B en attente
 CREATE INDEX IF NOT EXISTS idx_staging_caisse_lot ON staging.caisse_raw (lot_id);
 CREATE INDEX IF NOT EXISTS idx_staging_b2b_lot ON staging.b2b_raw (lot_id);
+DROP INDEX IF EXISTS staging.idx_staging_b2b_pending;
 CREATE INDEX IF NOT EXISTS idx_staging_b2b_pending
     ON staging.b2b_raw (order_id, sku)
-    WHERE status = 'PENDING';
+    WHERE upper(trim(status)) = 'PENDING';
 CREATE INDEX IF NOT EXISTS idx_staging_stock_lot ON staging.stock_raw (lot_id);

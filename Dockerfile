@@ -12,10 +12,13 @@ RUN groupadd --system --gid 1001 app \
 
 COPY pyproject.toml README.md ./
 COPY src ./src
+
+RUN pip install .
+
 COPY dbt ./dbt
 COPY infra ./infra
 
-RUN pip install . \
+RUN dbt --version \
     && chown -R app:app /app
 
 USER app
